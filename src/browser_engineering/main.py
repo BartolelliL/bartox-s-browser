@@ -1,5 +1,6 @@
 import socket
 import ssl
+import sys
 
 
 class URL:
@@ -10,39 +11,34 @@ class URL:
     # scheme     host        path
 
     def __init__(self, url):
-
-        # 'scheme' riceve "http" scartando "://" per massimo una volta
-        # 'url' rimane con 'host' e 'path' da separare
+        self.is_file = False
         self.scheme, url = url.split("://", 1)
-
-        # http & https
-        assert self.scheme in ["http", "https"]
+        assert self.scheme in ["http", "https", "file"]
         if self.scheme == "http":
             self.port = 80
         elif self.scheme == "https":
             self.port = 443
+        elif self.scheme == "file":
+            self.is_file = True
+            self.path = url
 
+        if not self.is_file:
+            if "/" not in url:
+                url = url + "/"
 
-        if "/" not in url:
-            # questo per non inciampare in errore nello split successivo
-            url = url + "/" # example.org -> example.org/
+            # 'host' riceve example.org
+            self.host, url = url.split("/", 1)
+            if ":" in self.host: # controllo delle porte nell URL
+                self.host, port = self.host.split(":", 1)
+                self.port = int(port)
 
-        # 'host' riceve example.org scartando "/" per massimo una volta
-        # 'url' rimane con 'path' senza "/" iniziale
-        self.host, url = url.split("/", 1)
-
-        # controllo delle porte nell URL
-        if ":" in self.host:
-            self.host, port = self.host.split(":", 1)
-            self.port = int(port)
-
-        # 'path' riceve /index.html
-        self.path = "/" + url
+            # 'path' riceve /index.html
+            self.path = "/" + url
 
 
     def request(self):
 
-        # Creazione 'socket' (4o livello ISO/OSI)
+        # Creazione 'socket' (3o/4o livello ISO/OSI)
 
         s = socket.socket(
             # 'address family' dice che tipo di indirizzi usare per comunicare e trovare l'host
@@ -54,20 +50,22 @@ class URL:
         )
         s.connect((self.host, self.port))
 
-        # TSL
+        # TLS
         if self.scheme == "https":
             ctx = ssl.create_default_context()
             s = ctx.wrap_socket(s, server_hostname=self.host)
 
         # Preparazione della richiesta
 
-        # \r\n è stato sostituito da \n per il controllo tradizionale sulle stringhe
-        # ma è rimasto lo stesso per i protocolli http, dove \r riporta
-        # il cursore all'inizio, e \n alla riga successiva
+        headers = {
+            "Host": self.host,
+            "Connection": "close",
+            "User-Agent": "Bartox's Browser",
+        }
 
-        # .format(...) riempie le {}
-        request = "GET {path} HTTP/1.0\r\n".format(path=self.path)
-        request += "Host: {host}\r\n".format(host=self.host)
+        request = "GET {path} HTTP/1.1\r\n".format(path=self.path)
+        for k, v in headers.items():
+            request += f"{k}: {v}\r\n"
         request += "\r\n"
         s.send(request.encode("utf-8")) # utf8 -> bytes, .send() accetta solo bytes
 
@@ -77,7 +75,7 @@ class URL:
         response = s.makefile("r", encoding="utf8", newline="\r\n")
         statusline = response.readline()
 
-        # HTTP/1.0 200 OK
+        # HTTP/1.1 200 OK
         #     ^     ^   ^
         #   HTTPv  Code Response Description
 
@@ -129,12 +127,17 @@ def show(body):
 
 
 def load(url: URL):
-    body = url.request()
-    show(body)
+    if url.is_file:
+        try:
+            with open(url.path, "r", encoding="utf8") as body:
+                show(body.read())
+        except OSError as err:
+            sys.exit(f"error message file loading: {err}")
+    else:
+        show(url.request())
 
 
 def main():
-    import sys
     load(URL(sys.argv[1]))
 
 if __name__ == "__main__":
