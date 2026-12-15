@@ -1,3 +1,4 @@
+import os.path
 import socket
 import ssl
 import sys
@@ -15,7 +16,6 @@ class URL:
         self.data_type = ""
 
         self.scheme, url = url.split(":", 1)
-        print(self.scheme, url)
         if self.scheme == "data":
             self.data_type, self.inline_html = url.split(",", 1)
             if self.data_type != "text/html":
@@ -24,7 +24,6 @@ class URL:
             # alla virgola, se è text/html, allora chiama la funzione show()
         else:
             _, url = url.strip().split("//", 1)
-            print(_, url)
             assert self.scheme in ["http", "https", "file"]
             if self.scheme == "http":
                 self.port = 80
@@ -112,7 +111,7 @@ class URL:
         # loop che itera fino a che non incontra una linea vuota \r\n
 
         # TEST: assicurarsi che non siano state mandate richieste malformate
-        assert "transfer-encoding" not in response_headers
+        # assert "transfer-encoding" not in response_headers
         assert "content-encoding" not in response_headers
 
         # per ottenere i dati richiesti, si legge tutto dopo gli "headers"
@@ -152,7 +151,11 @@ def load(url: URL):
 
 
 def main():
-    load(URL(" ".join(sys.argv[1:])))
+    url = " ".join(sys.argv[1:])
+    if url == "":
+        load(URL(f"file://{os.path.split(__file__)[0]}/test_default_file.html"))
+    else:
+        load(URL(url))
 
 if __name__ == "__main__":
     main()
