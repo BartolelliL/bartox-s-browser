@@ -6,12 +6,13 @@ import sys
 
 class URL:
 
-    # Divisione chirurgica dell URL nel costruttore
-    # http://example.org/index.html
-    #   ^         ^           ^
-    # scheme     host        path
-
     def __init__(self, url):
+        """
+        Divisione chirurgica dell URL nel costruttore
+        http://example.org/index.html
+          ^         ^           ^
+        scheme     host        path
+        """
         self.is_file = False
         self.data_type = ""
 
@@ -124,17 +125,20 @@ class URL:
 def show(body):
     """
     Sezionamento chirurgico dell HTML
-
-    esegue il 'print()' dei contenuti fuori dalle <> tag HTML
     """
+
     in_tag = False
+    text = ""
     for c in body:
         if c == "<":
             in_tag = True
         elif c == ">":
             in_tag = False
         elif not in_tag:
-            print(c, end="")
+            text = text + c
+
+    text = text.replace("&lt;", "<").replace("&gt;", ">")
+    print(text, end="")
 
 
 def load(url: URL):
@@ -159,3 +163,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+    # TODO: add tests ASAP
+
