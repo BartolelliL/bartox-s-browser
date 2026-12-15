@@ -7,7 +7,9 @@ authors = [
     { name = "BartolelliL", email = "leonardo.bartolelli@gmail.com" }
 ]
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "certifi>=2026.11.20",
+]
 
 [project.scripts]
 browser-engineering = "browser_engineering.main:main"

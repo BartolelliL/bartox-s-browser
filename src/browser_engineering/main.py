@@ -12,28 +12,40 @@ class URL:
 
     def __init__(self, url):
         self.is_file = False
-        self.scheme, url = url.split("://", 1)
-        assert self.scheme in ["http", "https", "file"]
-        if self.scheme == "http":
-            self.port = 80
-        elif self.scheme == "https":
-            self.port = 443
-        elif self.scheme == "file":
-            self.is_file = True
-            self.path = url
+        self.data_type = ""
 
-        if not self.is_file:
-            if "/" not in url:
-                url = url + "/"
+        self.scheme, url = url.split(":", 1)
+        print(self.scheme, url)
+        if self.scheme == "data":
+            self.data_type, self.inline_html = url.split(",", 1)
+            if self.data_type != "text/html":
+                sys.exit("error: data_type of value not equal to text/html is not supported yet")
+            # Controlla se lo scheme è data, e poi esegui un ulteriore split
+            # alla virgola, se è text/html, allora chiama la funzione show()
+        else:
+            _, url = url.strip().split("//", 1)
+            print(_, url)
+            assert self.scheme in ["http", "https", "file"]
+            if self.scheme == "http":
+                self.port = 80
+            elif self.scheme == "https":
+                self.port = 443
+            elif self.scheme == "file":
+                self.is_file = True
+                self.path = url
 
-            # 'host' riceve example.org
-            self.host, url = url.split("/", 1)
-            if ":" in self.host: # controllo delle porte nell URL
-                self.host, port = self.host.split(":", 1)
-                self.port = int(port)
+            if not self.is_file:
+                if "/" not in url:
+                    url = url + "/"
 
-            # 'path' riceve /index.html
-            self.path = "/" + url
+                # 'host' riceve example.org
+                self.host, url = url.split("/", 1)
+                if ":" in self.host: # controllo delle porte nell URL
+                    self.host, port = self.host.split(":", 1)
+                    self.port = int(port)
+
+                # 'path' riceve /index.html
+                self.path = "/" + url
 
 
     def request(self):
@@ -127,7 +139,9 @@ def show(body):
 
 
 def load(url: URL):
-    if url.is_file:
+    if url.scheme == "data":
+        show(url.inline_html)
+    elif url.is_file:
         try:
             with open(url.path, "r", encoding="utf8") as body:
                 show(body.read())
@@ -138,7 +152,7 @@ def load(url: URL):
 
 
 def main():
-    load(URL(sys.argv[1]))
+    load(URL(" ".join(sys.argv[1:])))
 
 if __name__ == "__main__":
     main()
