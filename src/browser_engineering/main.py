@@ -13,19 +13,40 @@ class URL:
           ^         ^           ^
         scheme     host        path
         """
+
+        # General
+        self.scheme = ""
+
+        # file:///path/goes/there (default blank, no args)
         self.is_file = False
+        self.path = ""
+
+        # http[s]://example.org/index.html
+        self.host = ""
+        self.port = 0
+
+        # data:text/html,Hello world!
         self.data_type = ""
+        self.inline_html = ""
+
+        # view-source:http[s]://example.org/index.html
+        self.is_view_source = False
 
         self.scheme, url = url.split(":", 1)
+        assert self.scheme in ["http", "https", "file", "data", "view-source"]
+
+        if self.scheme == "view-source":
+            self.is_view_source = True
+            self.scheme, url = url.split(":", 1)
+            assert self.scheme in ["http", "https"]
+
         if self.scheme == "data":
             self.data_type, self.inline_html = url.split(",", 1)
             if self.data_type != "text/html":
                 sys.exit("error: data_type of value not equal to text/html is not supported yet")
-            # Controlla se lo scheme è data, e poi esegui un ulteriore split
-            # alla virgola, se è text/html, allora chiama la funzione show()
         else:
             _, url = url.strip().split("//", 1)
-            assert self.scheme in ["http", "https", "file"]
+
             if self.scheme == "http":
                 self.port = 80
             elif self.scheme == "https":
@@ -122,10 +143,13 @@ class URL:
         return content
 
 
-def show(body):
+def show(body, html_formatting = True):
     """
     Sezionamento chirurgico dell HTML
     """
+
+    if not html_formatting:
+        return body
 
     in_tag = False
     text = ""
@@ -138,35 +162,31 @@ def show(body):
             text = text + c
 
     text = text.replace("&lt;", "<").replace("&gt;", ">")
-    print(text, end="")
+    return text
 
 
 def load(url: URL):
     if url.scheme == "data":
-        show(url.inline_html)
+        print(show(url.inline_html), end="")
     elif url.is_file:
         try:
             with open(url.path, "r", encoding="utf8") as body:
-                show(body.read())
+                print(show(body.read()), end="")
         except OSError as err:
             sys.exit(f"error message file loading: {err}")
+    elif url.is_view_source:
+        print(show(url.request(), html_formatting=False), end="")
     else:
-        show(url.request())
+        print(show(url.request()), end="")
 
 
 def main():
     url = " ".join(sys.argv[1:])
     if url == "":
-        load(URL(f"file://{os.path.split(__file__)[0]}/test_default_file.html"))
+        load(URL(f"file://{os.path.dirname(__file__)}/test_default_file.html"))
     else:
         load(URL(url))
 
 if __name__ == "__main__":
     main()
-    # TODO: add tests ASAP
-    # file:///path/goes/there (default blank, no args)
-    # http://example.org/index.html
-    # https://example.org/index.html
-    # data:text/html,Hello world!
-    # view-source:https://example.org/index.html
 
