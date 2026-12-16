@@ -164,4 +164,9 @@ def main():
 if __name__ == "__main__":
     main()
     # TODO: add tests ASAP
+    # file:///path/goes/there (default blank, no args)
+    # http://example.org/index.html
+    # https://example.org/index.html
+    # data:text/html,Hello world!
+    # view-source:https://example.org/index.html
 
