@@ -6,6 +6,8 @@ import sys
 
 class URL:
 
+    sockets = {}
+
     def __init__(self, url):
         """
         Divisione chirurgica dell URL nel costruttore
@@ -73,26 +75,35 @@ class URL:
 
         # Creazione 'socket' (3o/4o livello ISO/OSI)
 
-        s = socket.socket(
-            # 'address family' dice che tipo di indirizzi usare per comunicare e trovare l'host
-            family=socket.AF_INET, # IPv4
-            # 'type' dice il tipo di conversazione che avviene tra i due host
-            type=socket.SOCK_STREAM, # stream bidirezionale ordinato e senza perdite
-            # 'protocol' dice il protocollo
-            proto=socket.IPPROTO_TCP, # TCP
-        )
-        s.connect((self.host, self.port))
+        # tuple per riutilizzare i socket che coincidono con
+        # scheme, host, port
+        key = (self.scheme, self.host, self.port)
 
-        # TLS
-        if self.scheme == "https":
-            ctx = ssl.create_default_context()
-            s = ctx.wrap_socket(s, server_hostname=self.host)
+        if key in URL.sockets:
+            s = URL.sockets[key]
+        else:
+            s = socket.socket(
+                # 'address family' dice che tipo di indirizzi usare per comunicare e trovare l'host
+                family=socket.AF_INET, # IPv4
+                # 'type' dice il tipo di conversazione che avviene tra i due host
+                type=socket.SOCK_STREAM, # stream bidirezionale ordinato e senza perdite
+                # 'protocol' dice il protocollo
+                proto=socket.IPPROTO_TCP, # TCP
+            )
+            s.connect((self.host, self.port))
+            
+            # TLS
+            if self.scheme == "https":
+                ctx = ssl.create_default_context()
+                s = ctx.wrap_socket(s, server_hostname=self.host)
+            
+            URL.sockets[key] = s
 
         # Preparazione della richiesta
 
         headers = {
             "Host": self.host,
-            "Connection": "close",
+            "Connection": "keep-alive",
             "User-Agent": "Bartox's Browser",
         }
 
@@ -100,13 +111,10 @@ class URL:
         for k, v in headers.items():
             request += f"{k}: {v}\r\n"
         request += "\r\n"
-        s.send(request.encode("utf-8")) # utf8 -> bytes, .send() accetta solo bytes
+        s.send(request.encode("utf-8"))
 
-        # .makefile(...) avvolge la risposta del server in modalità "read",
-        # la converte da "bytes" a "str", e istruisco la lettura dicendo
-        # come avviene la "newline", quindi '\r\n'
-        response = s.makefile("r", encoding="utf8", newline="\r\n")
-        statusline = response.readline()
+        response = s.makefile("rb")
+        statusline = response.readline().decode("utf-8")
 
         # HTTP/1.1 200 OK
         #     ^     ^   ^
@@ -120,9 +128,10 @@ class URL:
         # Content-Length: 1256\r\n
         # Date: Sun, 13 Dec 2026 19:05:00 GMT\r\n
         # \r\n
+
         response_headers = {}
         while True:
-            line = response.readline()
+            line = response.readline().decode("utf-8")
             if line == "\r\n": break
             header, value = line.split(":", 1)
             response_headers[header.lower()] = value.strip()
@@ -136,9 +145,13 @@ class URL:
         # assert "transfer-encoding" not in response_headers
         assert "content-encoding" not in response_headers
 
+
         # per ottenere i dati richiesti, si legge tutto dopo gli "headers"
-        content = response.read()
-        s.close()
+        content = response.read(int(response_headers["content-length"])).decode("utf-8")
+        response.close()
+        if response_headers.get("connection", "").lower() == "close":
+            s.close()
+            del URL.sockets[key]
 
         return content
 
