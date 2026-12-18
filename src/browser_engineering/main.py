@@ -71,7 +71,7 @@ class URL:
                 self.path = "/" + url
 
 
-    def request(self):
+    def request(self, redirect_count = 0):
 
         # Creazione 'socket' (3o/4o livello ISO/OSI)
 
@@ -113,22 +113,14 @@ class URL:
         request += "\r\n"
         s.send(request.encode("utf-8"))
 
+        # 'response' è costituita da:
+        # 1. statusline (HTTP/1.1 200 OK)
+        # 2. headers (Content-Type: text/html; charset=utf-8)
+        # 3. body (<!DOCTYPE html><head><title>title...)
         response = s.makefile("rb")
         statusline = response.readline().decode("utf-8")
 
-        # HTTP/1.1 200 OK
-        #     ^     ^   ^
-        #   HTTPv  Code Response Description
-
-        # tri-sezionamento chirurgico della statusline completa
         version, status, explanation = statusline.split(" ", 2)
-
-        # dopo la status line, vengono gli "headers"
-        # Content-Type: text/html; charset=utf-8\r\n
-        # Content-Length: 1256\r\n
-        # Date: Sun, 13 Dec 2026 19:05:00 GMT\r\n
-        # \r\n
-
         response_headers = {}
         while True:
             line = response.readline().decode("utf-8")
@@ -136,29 +128,39 @@ class URL:
             header, value = line.split(":", 1)
             response_headers[header.lower()] = value.strip()
 
-        # .readline() scartano una linea alla volta, e dopo aver
-        # salvato nelle tre variabili lo "status" della richiesta,
-        # si analizza tutto il resto, quindi gli "headers", con un
-        # loop che itera fino a che non incontra una linea vuota \r\n
-
         # TEST: assicurarsi che non siano state mandate richieste malformate
         # assert "transfer-encoding" not in response_headers
         assert "content-encoding" not in response_headers
 
-
-        # per ottenere i dati richiesti, si legge tutto dopo gli "headers"
         content = response.read(int(response_headers["content-length"])).decode("utf-8")
         response.close()
         if response_headers.get("connection", "").lower() == "close":
             s.close()
             del URL.sockets[key]
 
+        if int(status) in range(300, 400):
+            redirect_count += 1
+            if redirect_count >= 7:
+                raise RuntimeError("Too many redirects")
+
+            try:
+                location = response_headers["location"]
+            except KeyError:
+                raise RuntimeError("No location provided in the headers")
+
+            if location[0] == "/":
+                redirect = URL(self.scheme + "://" + self.host + ":" + str(self.port) + response_headers["location"]).request(redirect_count=redirect_count)
+                return redirect
+            else:
+                redirect = URL(location).request(redirect_count=redirect_count)
+                return redirect
+
         return content
 
 
 def show(body, html_formatting = True):
     """
-    Sezionamento chirurgico dell HTML
+    Sezionamento chirurgico del body
     """
 
     if not html_formatting:
