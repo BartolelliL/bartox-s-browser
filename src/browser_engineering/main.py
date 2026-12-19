@@ -1,9 +1,9 @@
-from gzip import decompress
 import os.path
 import socket
 import ssl
 import sys
 import time
+from gzip import decompress
 
 
 class URL:
@@ -78,8 +78,7 @@ class URL:
 
         # Cache
         cache_keys = (self.scheme, self.host, self.port, self.path)
-        if cache_keys in URL.cache:
-            if time.time() < URL.cache[cache_keys][0]:
+        if cache_keys in URL.cache and time.time() < URL.cache[cache_keys][0]:
                 return URL.cache[cache_keys][1]
 
         # Creazione 'socket' (3o/4o livello ISO/OSI)
