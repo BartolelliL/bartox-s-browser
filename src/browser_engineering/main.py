@@ -1,3 +1,4 @@
+import gzip
 import os.path
 import socket
 import ssl
@@ -113,6 +114,7 @@ class URL:
             "Host": self.host,
             "Connection": "keep-alive",
             "User-Agent": "Bartox's Browser",
+            "Accept-Encoding": "gzip",
         }
 
         request = f"GET {self.path} HTTP/1.1\r\n"
@@ -135,11 +137,23 @@ class URL:
             header, value = line.split(":", 1)
             response_headers[header.lower()] = value.strip()
 
-        # TEST: assicurarsi che non siano state mandate richieste malformate
-        # assert "transfer-encoding" not in response_headers
-        assert "content-encoding" not in response_headers
+        global body
+        if "content-length" in response_headers:
+            body = response.read(int(response_headers["content-length"]))
+        elif response_headers["transfer-encoding"] == "chunked":
+            response_bytes_accumulator = b""
+            while True:
+                response_raw_bytes = int(response.readline(), 16)
+                response_bytes_accumulator += response.read(response_raw_bytes)
+                response.read(2)
+                if response_raw_bytes == 0: break
+            body = response_bytes_accumulator
 
-        content = response.read(int(response_headers["content-length"])).decode("utf-8")
+        if "content-encoding" in response_headers and response_headers["content-encoding"] == "gzip":
+            body = gzip.decompress(body)
+
+        content = body.decode("utf-8")
+
         response.close()
         if response_headers.get("connection", "").lower() == "close":
             s.close()
