@@ -1,4 +1,4 @@
-import gzip
+from gzip import decompress
 import os.path
 import socket
 import ssl
@@ -150,7 +150,7 @@ class URL:
             body = response_bytes_accumulator
 
         if "content-encoding" in response_headers and response_headers["content-encoding"] == "gzip":
-            body = gzip.decompress(body)
+            body = decompress(body)
 
         content = body.decode("utf-8")
 
