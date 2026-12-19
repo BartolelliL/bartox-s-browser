@@ -2,11 +2,13 @@ import os.path
 import socket
 import ssl
 import sys
+import time
 
 
 class URL:
 
     sockets = {}
+    cache = {}
 
     def __init__(self, url):
         """
@@ -73,6 +75,12 @@ class URL:
 
     def request(self, redirect_count = 0):
 
+        # Cache
+        cache_keys = (self.scheme, self.host, self.port, self.path)
+        if cache_keys in URL.cache:
+            if time.time() < URL.cache[cache_keys][0]:
+                return URL.cache[cache_keys][1]
+
         # Creazione 'socket' (3o/4o livello ISO/OSI)
 
         # tuple per riutilizzare i socket che coincidono con
@@ -107,7 +115,7 @@ class URL:
             "User-Agent": "Bartox's Browser",
         }
 
-        request = "GET {path} HTTP/1.1\r\n".format(path=self.path)
+        request = f"GET {self.path} HTTP/1.1\r\n"
         for k, v in headers.items():
             request += f"{k}: {v}\r\n"
         request += "\r\n"
@@ -119,7 +127,6 @@ class URL:
         # 3. body (<!DOCTYPE html><head><title>title...)
         response = s.makefile("rb")
         statusline = response.readline().decode("utf-8")
-
         version, status, explanation = statusline.split(" ", 2)
         response_headers = {}
         while True:
@@ -138,6 +145,16 @@ class URL:
             s.close()
             del URL.sockets[key]
 
+        # Cache
+        cache_control = response_headers.get("cache-control", "").lower()
+
+        if int(status) in [200, 404] and cache_control.split("=", 1)[0] == "max-age":
+            try:
+                cache_expires_at = int(cache_control.split("=", 1)[1]) + time.time()
+                URL.cache[cache_keys] = (cache_expires_at, content)
+            except ValueError: pass
+
+        # Redirect
         if int(status) in range(300, 400):
             redirect_count += 1
             if redirect_count >= 7:
