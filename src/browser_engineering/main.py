@@ -3,6 +3,7 @@ import socket
 import ssl
 import sys
 import time
+import tkinter
 from gzip import decompress
 
 
@@ -75,6 +76,16 @@ class URL:
 
 
     def request(self, redirect_count = 0):
+        # Non-network schemes
+        if self.scheme == "data":
+            return self.inline_html
+
+        if self.is_file:
+            try:
+                with open(self.path, "r", encoding="utf8") as f:
+                    return f.read()
+            except OSError as err:
+                sys.exit(f"error message file loading: {err}")
 
         # Cache
         cache_keys = (self.scheme, self.host, self.port, self.path)
@@ -136,7 +147,7 @@ class URL:
             header, value = line.split(":", 1)
             response_headers[header.lower()] = value.strip()
 
-        global body
+        body = b""
         if "content-length" in response_headers:
             body = response.read(int(response_headers["content-length"]))
         elif response_headers["transfer-encoding"] == "chunked":
@@ -188,7 +199,9 @@ class URL:
         return content
 
 
-def show(body, html_formatting = True):
+# ===============================
+
+def lex(body, html_formatting=True):
     """
     Sezionamento chirurgico del body
     """
@@ -204,33 +217,85 @@ def show(body, html_formatting = True):
         elif c == ">":
             in_tag = False
         elif not in_tag:
-            text = text + c
+            text += c
 
     text = text.replace("&lt;", "<").replace("&gt;", ">")
     return text
 
+WIDTH, HEIGHT = 800, 600
+HSTEP, VSTEP = 13, 18
 
-def load(url: URL):
-    if url.scheme == "data":
-        print(show(url.inline_html), end="")
-    elif url.is_file:
-        try:
-            with open(url.path, "r", encoding="utf8") as body:
-                print(show(body.read()), end="")
-        except OSError as err:
-            sys.exit(f"error message file loading: {err}")
-    elif url.is_view_source:
-        print(show(url.request(), html_formatting=False), end="")
-    else:
-        print(show(url.request()), end="")
+def layout(text) -> list[tuple[int, int, str]]:
+    """
+    Crea una tupla (x, y, character) per ogni char
+    :param text:
+    :return:
+    """
+    display_list = []
+    HSTEP, VSTEP = 13, 18
+    cursor_x, cursor_y = HSTEP, VSTEP
+    for c in text:
+        display_list.append((cursor_x, cursor_y, c))
+        cursor_x += HSTEP
+        if cursor_x >= WIDTH - HSTEP:
+            cursor_y += VSTEP
+            cursor_x = HSTEP
 
+    return display_list
+
+SCROLLSTEP = 100
+
+
+class Browser:
+    def __init__(self):
+        self.display_list = None
+        self.scroll = 0
+        self.window = tkinter.Tk()
+
+        self.canvas = tkinter.Canvas(
+            self.window,
+            width=WIDTH,
+            height=HEIGHT,
+        )
+        self.canvas.pack()
+        self.window.bind("<Down>", self.scrolldown)
+
+    def draw(self):
+        self.canvas.delete("all")
+        for x, y, c in self.display_list:
+            # if below the window
+            if y > self.scroll + HEIGHT: continue
+            # if above the window
+            if y + VSTEP < self.scroll: continue
+            self.canvas.create_text(x, y - self.scroll, text=c)
+            
+            
+    def load(self, url: URL):
+        body = url.request()
+        text = lex(body, html_formatting=not url.is_view_source)
+
+        # =============================
+        # Optional console debugging
+        print(text, end="")
+        # =============================
+
+        self.display_list = layout(text)
+        self.draw()
+
+    def scrolldown(self, e):
+        self.scroll += SCROLLSTEP
+        self.draw()
 
 def main():
-    url = " ".join(sys.argv[1:])
-    if url == "":
-        load(URL(f"file://{os.path.dirname(__file__)}/test_default_file.html"))
+    raw_url = " ".join(sys.argv[1:])
+    if raw_url == "":
+        url = URL(f"file://{os.path.dirname(__file__)}/test_default_file.html")
     else:
-        load(URL(url))
+        url = URL(raw_url)
+
+    Browser().load(url)
+    tkinter.mainloop()
+
 
 if __name__ == "__main__":
     main()
