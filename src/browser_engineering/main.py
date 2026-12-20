@@ -259,6 +259,9 @@ class Browser:
         )
         self.canvas.pack()
         self.window.bind("<Down>", self.scrolldown)
+        # Workaround for macOS + Tk 9.0.5 blank canvas until resize (cpython#164119)
+        self.window.after(10, lambda: self.window.geometry(f"{WIDTH + 1}x{HEIGHT}"))
+        self.window.after(20, lambda: self.window.geometry(f"{WIDTH}x{HEIGHT}"))
 
     def draw(self):
         self.canvas.delete("all")
