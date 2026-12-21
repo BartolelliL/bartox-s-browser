@@ -262,6 +262,10 @@ class Browser:
         )
         self.canvas.pack()
         self.window.bind("<Down>", self.scrolldown)
+        self.window.bind("<Up>", self.scrollup)
+        self.window.bind("<MouseWheel>", self._on_mouse_wheel)
+
+        # ===========================
         # Workaround for macOS + Tk 9.0.5 blank canvas until resize (cpython#164119)
         self.window.after(10, lambda: self.window.geometry(f"{WIDTH + 1}x{HEIGHT}"))
         self.window.after(20, lambda: self.window.geometry(f"{WIDTH}x{HEIGHT}"))
@@ -288,8 +292,30 @@ class Browser:
         self.display_list = layout(text)
         self.draw()
 
+    # Up || Down: chiamano draw() con il nuovo
+    # scroll aggiornato, pulendo il canvas per
+    # la riscrittura
+
     def scrolldown(self, e):
         self.scroll += SCROLLSTEP
+        self.draw()
+
+    def scrollup(self, e):
+        if self.scroll >= 0 and self.scroll >= HSTEP:
+            self.scroll -= SCROLLSTEP
+        elif 0 < self.scroll < HSTEP:
+            self.scroll = 0
+        self.draw()
+
+    def _on_mouse_wheel(self, e):
+        _delta_scroll = int(-1*(e.delta/2.75))
+        if _delta_scroll > 0:
+            self.scroll += _delta_scroll
+        else:
+            if self.scroll >= 0 and self.scroll >= HSTEP:
+                self.scroll += _delta_scroll
+            elif 0 < self.scroll < HSTEP:
+                self.scroll = 0
         self.draw()
 
 def main():
