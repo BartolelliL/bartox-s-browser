@@ -190,7 +190,7 @@ class URL:
                 raise RuntimeError("No location provided in the headers")
 
             if location[0] == "/":
-                redirect = URL(self.scheme + "://" + self.host + ":" + str(self.port) + response_headers["location"]).request(redirect_count=redirect_count)
+                redirect = URL(self.scheme + "://" + self.host + ":" + str(self.port) + location).request(redirect_count=redirect_count)
                 return redirect
             else:
                 redirect = URL(location).request(redirect_count=redirect_count)
