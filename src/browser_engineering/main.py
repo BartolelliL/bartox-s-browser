@@ -261,6 +261,9 @@ class Browser:
             height=HEIGHT,
         )
         self.canvas.pack()
+        self.background = tkinter.PhotoImage(
+            file=os.path.join(os.path.dirname(__file__), "background.png")
+        )
         self.window.bind("<Down>", self.scrolldown)
         # Workaround for macOS + Tk 9.0.5 blank canvas until resize (cpython#164119)
         self.window.after(10, lambda: self.window.geometry(f"{WIDTH + 1}x{HEIGHT}"))
@@ -268,6 +271,7 @@ class Browser:
 
     def draw(self):
         self.canvas.delete("all")
+        self.canvas.create_image(0, 0, anchor="nw", image=self.background)
         for x, y, c in self.display_list:
             # if below the window
             if y > self.scroll + HEIGHT: continue
