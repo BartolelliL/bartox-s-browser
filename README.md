@@ -9,6 +9,15 @@ class URL:
     def __init__(url)
     def request()
 
-def show()
-def load(url: URL)
+def lex(body)
+const WIDTH, HEIGHT
+const HSTEP, VSTEP
+def layout(text)
+const SCROLL_STEP
+
+class Browser:
+    def __init__()
+    def draw()
+    def load(url: URL)
+    def scrolldown(e)
 ```
