@@ -308,15 +308,14 @@ class Browser:
         self.draw()
 
     def _on_mouse_wheel(self, e):
-        _delta_scroll = int(-1*(e.delta/2.75))
-        if _delta_scroll > 0:
-            self.scroll += _delta_scroll
-        else:
-            if self.scroll >= 0 and self.scroll >= HSTEP:
-                self.scroll += _delta_scroll
-            elif 0 < self.scroll < HSTEP:
-                self.scroll = 0
+        # si presume che delta è 120
+        delta_scroll = int(-1*(e.delta/2.75))
+        if self.scroll + delta_scroll >= 0:
+            self.scroll += delta_scroll
+        elif self.scroll > 0:
+            self.scroll = 0
         self.draw()
+
 
 def main():
     raw_url = " ".join(sys.argv[1:])
