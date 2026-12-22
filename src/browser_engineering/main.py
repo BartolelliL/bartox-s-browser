@@ -264,6 +264,7 @@ class Browser:
         self.window.bind("<Down>", self.scrolldown)
         self.window.bind("<Up>", self.scrollup)
         self.window.bind("<MouseWheel>", self._on_mouse_wheel)
+        self.window.bind("<TouchpadScroll>", self._on_touchpad_scroll)
 
         # ===========================
         # Workaround for macOS + Tk 9.0.5 blank canvas until resize (cpython#164119)
@@ -301,19 +302,26 @@ class Browser:
         self.draw()
 
     def scrollup(self, e):
-        if self.scroll >= 0 and self.scroll >= HSTEP:
-            self.scroll -= SCROLLSTEP
-        elif 0 < self.scroll < HSTEP:
-            self.scroll = 0
-        self.draw()
+        new_scroll = max(0, self.scroll - SCROLLSTEP)
+        if new_scroll != self.scroll:
+            self.scroll = new_scroll
+            self.draw()
 
     def _on_mouse_wheel(self, e):
         # si presume che delta è 120
         delta_scroll = int(-1*(e.delta/2.75))
-        if self.scroll + delta_scroll >= 0:
-            self.scroll += delta_scroll
-        elif self.scroll > 0:
-            self.scroll = 0
+        if delta_scroll == 0:
+            return
+        new_scroll = max(0, self.scroll + delta_scroll)
+        if new_scroll != self.scroll:
+            self.scroll = new_scroll
+            self.draw()
+
+    def _on_touchpad_scroll(self, e):
+        _, dy = self.window.tk.call("::tk::PreciseScrollDeltas", e.delta)
+        if dy == 0:
+            return
+        self.scroll = max(0, self.scroll - dy)
         self.draw()
 
 
