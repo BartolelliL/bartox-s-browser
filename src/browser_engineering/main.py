@@ -225,11 +225,9 @@ def lex(body, html_formatting=True):
 WIDTH, HEIGHT = 800, 600
 HSTEP, VSTEP = 13, 18
 
-def layout(text) -> list[tuple[int, int, str]]:
+def layout(text, width = WIDTH) -> list[tuple[int, int, str]]:
     """
     Crea una tupla (x, y, character) per ogni char
-    :param text:
-    :return:
     """
     display_list = []
     HSTEP, VSTEP = 13, 18
@@ -240,7 +238,7 @@ def layout(text) -> list[tuple[int, int, str]]:
             cursor_y += VSTEP * 2
         display_list.append((cursor_x, cursor_y, c))
         cursor_x += HSTEP
-        if cursor_x >= WIDTH - HSTEP:
+        if cursor_x >= width - HSTEP:
             cursor_y += VSTEP
             cursor_x = HSTEP
 
@@ -254,17 +252,20 @@ class Browser:
         self.display_list = None
         self.scroll = 0
         self.window = tkinter.Tk()
+        self.text = "Loading..."
+        self.width, self.height = WIDTH, HEIGHT
 
         self.canvas = tkinter.Canvas(
             self.window,
             width=WIDTH,
             height=HEIGHT,
         )
-        self.canvas.pack()
+        self.canvas.pack(fill="both", expand=True)
         self.window.bind("<Down>", self.scrolldown)
         self.window.bind("<Up>", self.scrollup)
         self.window.bind("<MouseWheel>", self._on_mouse_wheel)
         self.window.bind("<TouchpadScroll>", self._on_touchpad_scroll)
+        self.window.bind("<Configure>", self.window_resize)
 
         # ===========================
         # Workaround for macOS + Tk 9.0.5 blank canvas until resize (cpython#164119)
@@ -275,7 +276,7 @@ class Browser:
         self.canvas.delete("all")
         for x, y, c in self.display_list:
             # if below the window
-            if y > self.scroll + HEIGHT: continue
+            if y > self.scroll + self.height: continue
             # if above the window
             if y + VSTEP < self.scroll: continue
             self.canvas.create_text(x, y - self.scroll, text=c)
@@ -283,14 +284,14 @@ class Browser:
             
     def load(self, url: URL):
         body = url.request()
-        text = lex(body, html_formatting=not url.is_view_source)
+        self.text = lex(body, html_formatting=not url.is_view_source)
 
         # =============================
         # Optional console debugging
-        print(text, end="")
+        print(self.text, end="")
         # =============================
 
-        self.display_list = layout(text)
+        self.display_list = layout(self.text, self.width)
         self.draw()
 
     # Up || Down: chiamano draw() con il nuovo
@@ -324,6 +325,14 @@ class Browser:
         self.scroll = max(0, self.scroll - dy)
         self.draw()
 
+    def window_resize(self, e):
+        if e.widget != self.window: return
+        if e.width == self.width and e.height == self.height: return
+        if e.width <= 1 or e.height <= 1: return
+        self.width = e.width
+        self.height = e.height
+        self.display_list = layout(self.text, self.width)
+        self.draw()
 
 def main():
     raw_url = " ".join(sys.argv[1:])
