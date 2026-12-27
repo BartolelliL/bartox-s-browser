@@ -229,7 +229,7 @@ def layout(text, width = WIDTH) -> list[tuple[int, int, str]]:
     """
     Crea una tupla (x, y, character) per ogni char
     """
-    display_list = []
+    display_list: list[tuple[int, int, str]] = []
     HSTEP, VSTEP = 13, 18
     cursor_x, cursor_y = HSTEP, VSTEP
     for c in text:
@@ -238,7 +238,7 @@ def layout(text, width = WIDTH) -> list[tuple[int, int, str]]:
             cursor_y += VSTEP * 2
         display_list.append((cursor_x, cursor_y, c))
         cursor_x += HSTEP
-        if cursor_x >= width - HSTEP:
+        if cursor_x >= width - HSTEP: # Torna a capo
             cursor_y += VSTEP
             cursor_x = HSTEP
 
@@ -249,7 +249,10 @@ SCROLLSTEP = 100
 
 class Browser:
     def __init__(self):
+        self.last_entry = None
         self.display_list = None
+        # distanza verticale (in pixel) di cui la pagina è stata fatta scorrere
+        # verso il basso rispetto alla cima del documento.
         self.scroll = 0
         self.window = tkinter.Tk()
         self.text = "Loading..."
@@ -260,7 +263,7 @@ class Browser:
             width=WIDTH,
             height=HEIGHT,
         )
-        self.canvas.pack(fill="both", expand=True)
+        self.canvas.pack(fill="both", expand=1)
         self.window.bind("<Down>", self.scrolldown)
         self.window.bind("<Up>", self.scrollup)
         self.window.bind("<MouseWheel>", self._on_mouse_wheel)
@@ -299,6 +302,10 @@ class Browser:
     # la riscrittura
 
     def scrolldown(self, e):
+        # Debug: print(str(self.display_list[-1][1]) + " " + str(self.scroll))
+        # se self.scroll + height >= alla y dell'ultimo char, return
+        # previene lo scroll dopo la fine della pagina
+        if self.scroll + self.height >= self.display_list[-1][1]: return
         self.scroll += SCROLLSTEP
         self.draw()
 
@@ -310,18 +317,22 @@ class Browser:
 
     def _on_mouse_wheel(self, e):
         # si presume che delta è 120
+        # -x up
+        # +x down
         delta_scroll = int(-1*(e.delta/2.75))
-        if delta_scroll == 0:
-            return
+        if delta_scroll == 0: return
+        if delta_scroll > 0 and (self.scroll + self.height >= self.display_list[-1][1]): return
         new_scroll = max(0, self.scroll + delta_scroll)
         if new_scroll != self.scroll:
             self.scroll = new_scroll
             self.draw()
 
     def _on_touchpad_scroll(self, e):
+        # -x down
+        # +x up
         _, dy = self.window.tk.call("::tk::PreciseScrollDeltas", e.delta)
-        if dy == 0:
-            return
+        if dy == 0: return
+        if dy < 0 and (self.scroll + self.height >= self.display_list[-1][1]): return
         self.scroll = max(0, self.scroll - dy)
         self.draw()
 
