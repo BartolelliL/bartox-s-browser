@@ -249,13 +249,14 @@ SCROLLSTEP = 100
 
 class Browser:
     def __init__(self):
+        self.scrollbar = None
         self.last_entry = None
         self.display_list = None
+        self.text = None
         # distanza verticale (in pixel) di cui la pagina è stata fatta scorrere
         # verso il basso rispetto alla cima del documento.
         self.scroll = 0
         self.window = tkinter.Tk()
-        self.text = "Loading..."
         self.width, self.height = WIDTH, HEIGHT
 
         self.canvas = tkinter.Canvas(
@@ -263,7 +264,12 @@ class Browser:
             width=WIDTH,
             height=HEIGHT,
         )
+        # Scrollbar
+
+
         self.canvas.pack(fill="both", expand=1)
+
+        # Settings and keybindings (scroll, resize,)
         self.window.bind("<Down>", self.scrolldown)
         self.window.bind("<Up>", self.scrollup)
         self.window.bind("<MouseWheel>", self._on_mouse_wheel)
@@ -283,7 +289,21 @@ class Browser:
             # if above the window
             if y + VSTEP < self.scroll: continue
             self.canvas.create_text(x, y - self.scroll, text=c)
-            
+
+        if self.height < self.display_list[-1][1]:
+            self.canvas.create_rectangle(
+                self.width - 15, 0,
+                self.width + 1, self.height + 1,
+                fill="lightgray",
+                outline=""
+            )
+
+            self.canvas.create_rectangle(
+                self.width - 12.5, 2,
+                self.width - 6.5, 20,
+                fill="gray",
+                outline=""
+            )
             
     def load(self, url: URL):
         body = url.request()
@@ -294,7 +314,7 @@ class Browser:
         print(self.text, end="")
         # =============================
 
-        self.display_list = layout(self.text, self.width)
+        self.display_list = layout(self.text, self.width - 15) # -15 vista la configurazione della scrollbar
         self.draw()
 
     # Up || Down: chiamano draw() con il nuovo
