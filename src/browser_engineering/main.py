@@ -326,9 +326,9 @@ class Browser:
         self.draw()
 
     def window_resize(self, e):
-        if e.widget != self.window: return
-        if e.width == self.width and e.height == self.height: return
-        if e.width <= 1 or e.height <= 1: return
+        if e.widget != self.window: return # Se il widget riconfigurato non è la finestra skip
+        if e.width == self.width and e.height == self.height: return # Se i params non sono cambiati skip
+        if e.width <= 1 or e.height <= 1: return # Se la finestra non è ancora stata inizializzata skip
         self.width = e.width
         self.height = e.height
         self.display_list = layout(self.text, self.width)
