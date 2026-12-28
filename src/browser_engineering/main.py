@@ -253,6 +253,7 @@ class Browser:
         self.last_entry = None
         self.display_list = None
         self.text = None
+        self.dragging_scrollbar = False
         # distanza verticale (in pixel) di cui la pagina è stata fatta scorrere
         # verso il basso rispetto alla cima del documento.
         self.scroll = 0
@@ -263,10 +264,12 @@ class Browser:
             self.window,
             width=WIDTH,
             height=HEIGHT,
+            highlightthickness=0,
+            borderwidth=0,
         )
-        # Scrollbar
-
-
+        self.canvas.tag_bind("scrollbar-rectangle", "<Button-1>", self._on_scrollbar_press)
+        self.canvas.bind("<B1-Motion>", self._on_scrollbar_drag)
+        self.canvas.bind("<ButtonRelease-1>", self._on_scrollbar_release)
         self.canvas.pack(fill="both", expand=1)
 
         # Settings and keybindings (scroll, resize,)
@@ -290,20 +293,30 @@ class Browser:
             if y + VSTEP < self.scroll: continue
             self.canvas.create_text(x, y - self.scroll, text=c)
 
+        # Scrollbar
         if self.height < self.display_list[-1][1]:
+            # doc_height : self.height = self.height - 10 : scrollbar_length(px)
+            scrollbar_length = (self.height / self.display_list[-1][1]) * (self.height - 10)
+            # self.scroll / doc_height = What fraction of the way down the whole document am I? (0-1)
+            # (0-1) * (self.height - 10) = Convert fraction into pixels (0,25 * 590 = 147,5)
+            scrollbar_offset = 5 + (self.scroll / self.display_list[-1][1]) * (self.height - 10)
+            print(scrollbar_offset)
             self.canvas.create_rectangle(
                 self.width - 15, 0,
                 self.width + 1, self.height + 1,
                 fill="lightgray",
-                outline=""
+                outline="",
             )
 
             self.canvas.create_rectangle(
-                self.width - 12.5, 2,
-                self.width - 6.5, 20,
+                self.width - 11, scrollbar_offset,
+                self.width - 5, scrollbar_offset + scrollbar_length,
                 fill="gray",
-                outline=""
+                outline="",
+                tags="scrollbar-rectangle"
             )
+
+
             
     def load(self, url: URL):
         body = url.request()
@@ -342,11 +355,12 @@ class Browser:
         delta_scroll = int(-1*(e.delta/2.75))
         if delta_scroll == 0: return
         if delta_scroll > 0 and (self.scroll + self.height >= self.display_list[-1][1]): return
-        new_scroll = max(0, self.scroll + delta_scroll)
+        new_scroll = max(0, min(self.display_list[-1][1] - self.height, self.scroll + delta_scroll))
         if new_scroll != self.scroll:
             self.scroll = new_scroll
             self.draw()
 
+        # display_list[-1][1] : height = scrollbar length : x
     def _on_touchpad_scroll(self, e):
         # -x down
         # +x up
@@ -362,8 +376,26 @@ class Browser:
         if e.width <= 1 or e.height <= 1: return # Se la finestra non è ancora stata inizializzata skip
         self.width = e.width
         self.height = e.height
-        self.display_list = layout(self.text, self.width)
+        self.display_list = layout(self.text, self.width - 15)
         self.draw()
+
+    def _on_scrollbar_press(self, e):
+        self.dragging_scrollbar = True
+        self.drag_start_y = e.y
+        self.drag_start_scroll = self.scroll
+
+    def _on_scrollbar_drag(self, e):
+        if not self.dragging_scrollbar or not self.display_list or self.height >= self.display_list[-1][1]: return
+        dy = e.y - self.drag_start_y
+        new_scroll = max(0, min(self.display_list[-1][1] - self.height, self.drag_start_scroll + int(dy * (self.display_list[-1][1] / (self.height - 10)))))
+
+        if new_scroll != self.scroll:
+            self.scroll = new_scroll
+            self.draw()
+
+    def _on_scrollbar_release(self, e):
+        self.dragging_scrollbar = False
+
 
 def main():
     raw_url = " ".join(sys.argv[1:])
